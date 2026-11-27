@@ -2039,7 +2039,9 @@ async function fillBlobs(t) {
     enableBlobFiles: true,
     minBlobSize: 512,
     blobFileSize: 1024 * 1024,
-    enableBlobGarbageCollection: true
+    enableBlobGarbageCollection: true,
+    // pinned so that only the compactions below collect anything
+    blobGarbageCollectionForceThreshold: 1.0
   })
 
   const db = new RocksDB(await t.tmp(), { columnFamily })
@@ -2209,6 +2211,27 @@ test('open + write + read with each profile', async (t) => {
     t.alike(await db.get('hello'), Buffer.from('world'), profile)
     await db.close()
   }
+})
+
+test('blob garbage collection force threshold defaults to 0.5', async (t) => {
+  const db = new RocksDB(await t.tmp())
+  await db.ready()
+
+  // RocksDB's own default is 1.0, which only ever collects a blob file once
+  // every value in it is dead
+  t.is(db.defaultColumnFamily._options.blobGarbageCollectionForceThreshold, 0.5)
+  t.is(db.defaultColumnFamily._options.blobGarbageCollectionAgeCutOff, 0.25)
+
+  await db.close()
+})
+
+test('an explicit force threshold still wins', async (t) => {
+  const db = new RocksDB(await t.tmp(), { blobGarbageCollectionForceThreshold: 1.0 })
+  await db.ready()
+
+  t.is(db.defaultColumnFamily._options.blobGarbageCollectionForceThreshold, 1.0)
+
+  await db.close()
 })
 
 function noop() {}
