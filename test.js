@@ -2074,7 +2074,9 @@ test('sync is a database level default', async (t) => {
   await batch.flush()
   batch.destroy()
 
-  t.is(db.write({ sync: false })._sync, false, 'a batch can still opt out')
+  const optedOut = db.write({ sync: false })
+  t.is(optedOut._sync, false, 'a batch can still opt out')
+  optedOut.destroy()
 
   await db.close()
 })
@@ -2083,7 +2085,9 @@ test('sync is off by default', async (t) => {
   const db = new RocksDB(await t.tmp())
   await db.ready()
 
-  t.is(db.write()._sync, false)
+  const batch = db.write()
+  t.is(batch._sync, false)
+  batch.destroy()
 
   await db.close()
 })
