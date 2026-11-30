@@ -1980,6 +1980,29 @@ test('manual compaction, an explicit bottommost level wins over reclaim', async 
   await db.close()
 })
 
+test('reclaim uses the optimized bottommost compaction', async (t) => {
+  const db = new RocksDB(await t.tmp())
+  await db.ready()
+
+  await fillKeys(db, 2000)
+  await db.compactRange()
+
+  const snapshot = db.snapshot()
+
+  await db.deleteRange(compactionKey(0), compactionKey(2000))
+  await db.flush()
+  await db.compactRange(compactionKey(0), compactionKey(2000))
+
+  await snapshot.close()
+
+  // kForceOptimized still rewrites the bottommost level, it just does not
+  // re-ingest the files the same compaction wrote
+  await db.compactRange(compactionKey(0), compactionKey(2000), { reclaim: true })
+  t.is(await sstSize(db), 0, 'the stranded data is still collected')
+
+  await db.close()
+})
+
 test('manual compaction, reclaim collects dead blobs', async (t) => {
   const db = await fillBlobs(t)
 
@@ -2146,6 +2169,96 @@ test('block cache size is not set by default', async (t) => {
 
   await db.close()
 })
+
+test('the optimized bottommost compaction writes the files once', async (t) => {
+  const run = async (bottommostLevelCompaction) => {
+    const dir = await t.tmp()
+
+    const db = new RocksDB(dir)
+    await db.ready()
+
+    await fillKeys(db, 2000)
+    await db.compactRange()
+
+    await db.deleteRange(compactionKey(0), compactionKey(500))
+    await db.flush()
+
+    const before = highestTableFile(dir)
+
+    await db.compactRange(compactionKey(0), compactionKey(500), { bottommostLevelCompaction })
+
+    const written = highestTableFile(dir) - before
+
+    await db.close()
+
+    return written
+  }
+
+  const { bottommostLevelCompaction } = RocksDB.constants
+
+  // kForce re-ingests the file the same compaction just wrote to the
+  // bottommost level, kForceOptimized skips it by file number
+  t.is(await run(bottommostLevelCompaction.FORCE), 2)
+  t.is(await run(bottommostLevelCompaction.FORCE_OPTIMIZED), 1)
+  t.is(await run(bottommostLevelCompaction.NONE), 1)
+})
+
+test('periodic compaction reaches rocksdb', async (t) => {
+  const dir = await t.tmp()
+
+  const db = new RocksDB(dir, { periodicCompactionSeconds: 7 * 24 * 60 * 60 })
+  await db.ready()
+  await db.put('hello', 'world')
+  await db.close()
+
+  t.is(loggedOption(dir, 'periodic_compaction_seconds'), '604800')
+})
+
+test('periodic compaction is off unless asked for', async (t) => {
+  const dir = await t.tmp()
+
+  const db = new RocksDB(dir)
+  await db.ready()
+  await db.put('hello', 'world')
+  await db.close()
+
+  // RocksDB only defaults this for level compaction with a compaction filter
+  t.is(loggedOption(dir, 'periodic_compaction_seconds'), '0')
+})
+
+test('periodic compaction seconds', async (t) => {
+  const db = new RocksDB(await t.tmp(), { periodicCompactionSeconds: 7 * 24 * 60 * 60 })
+  await db.ready()
+
+  t.is(db.defaultColumnFamily._options.periodicCompactionSeconds, 604800)
+
+  await db.put('hello', 'world')
+  t.alike(await db.get('hello'), Buffer.from('world'))
+
+  await db.close()
+})
+
+function highestTableFile(dir) {
+  let highest = 0
+
+  for (const name of fs.readdirSync(dir)) {
+    if (name.endsWith('.sst')) highest = Math.max(highest, parseInt(name, 10))
+  }
+
+  return highest
+}
+
+// RocksDB writes the options it actually opened with to its own log
+function loggedOption(dir, name) {
+  const log = fs.readFileSync(path.join(dir, 'LOG'), 'utf8')
+
+  for (const line of log.split('\n')) {
+    const match = line.match(new RegExp('Options\\.' + name + ':\\s*(\\S+)'))
+    if (match) return match[1]
+  }
+
+  return null
+}
 
 function noop() {}
 
