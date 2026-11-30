@@ -53,6 +53,22 @@ One LRU cache of that size is created when the database opens and shared by ever
 
 Column families that set `blockCache: false` keep their own setting and stay out of the shared cache. Note that disabling the cache also requires `tableCacheIndexAndFilterBlocks: false`, as index and filter blocks have nowhere else to live.
 
+## Durability
+
+Writes return once the write-ahead log has been handed to the operating system, which is fast but leaves the last writes to be lost if the machine loses power. `sync` waits for the log to reach the disk instead:
+
+```js
+const db = new RocksDB('./example.db', { sync: true })
+```
+
+It is off by default. Every batch inherits the database's setting, and an individual batch can override it either way:
+
+```js
+const batch = db.write({ sync: false }) // do not wait, on a database that syncs
+```
+
+Waiting for the disk costs a great deal more than the write itself, so it is worth paying per write that actually needs it rather than for the database as a whole.
+
 ## License
 
 Apache-2.0

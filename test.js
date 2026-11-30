@@ -2057,37 +2057,53 @@ test('sync writes', async (t) => {
   const db = new RocksDB(await t.tmp(), { sync: true })
   await db.ready()
 
+  t.is(await walSyncs(db), 0)
+
   await db.put('hello', 'world')
+
+  t.is(await walSyncs(db), 1, 'the write waited for the log')
   t.alike(await db.get('hello'), Buffer.from('world'))
 
   await db.close()
 })
 
-test('sync is a database level default', async (t) => {
-  const db = new RocksDB(await t.tmp(), { sync: true })
+test('writes are not synced by default', async (t) => {
+  const db = new RocksDB(await t.tmp())
   await db.ready()
 
-  // every batch picks it up without being told
-  const batch = db.write()
-  t.is(batch._sync, true)
-  batch.tryPut('hello', 'world')
-  await batch.flush()
-  batch.destroy()
+  await db.put('hello', 'world')
 
-  const optedOut = db.write({ sync: false })
-  t.is(optedOut._sync, false, 'a batch can still opt out')
-  optedOut.destroy()
+  t.is(await walSyncs(db), 0)
+  t.alike(await db.get('hello'), Buffer.from('world'))
 
   await db.close()
 })
 
-test('sync is off by default', async (t) => {
+test('a write can opt out of the database default', async (t) => {
+  const db = new RocksDB(await t.tmp(), { sync: true })
+  await db.ready()
+
+  const batch = db.write({ sync: false })
+  batch.tryPut('hello', 'world')
+  await batch.flush()
+  batch.destroy()
+
+  t.is(await walSyncs(db), 0, 'the opted out write did not wait')
+  t.alike(await db.get('hello'), Buffer.from('world'))
+
+  await db.close()
+})
+
+test('a write can opt in on a database that does not sync', async (t) => {
   const db = new RocksDB(await t.tmp())
   await db.ready()
 
-  const batch = db.write()
-  t.is(batch._sync, false)
+  const batch = db.write({ sync: true })
+  batch.tryPut('hello', 'world')
+  await batch.flush()
   batch.destroy()
+
+  t.is(await walSyncs(db), 1)
 
   await db.close()
 })
@@ -2297,6 +2313,13 @@ function loggedOption(dir, name) {
   }
 
   return null
+}
+
+// RocksDB counts the write-ahead log syncs it has done
+async function walSyncs(db) {
+  const stats = await db.getProperty('rocksdb.dbstats')
+
+  return Number(/Cumulative WAL: \d+ writes, (\d+) syncs/.exec(stats)[1])
 }
 
 function noop() {}
