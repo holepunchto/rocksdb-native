@@ -39,11 +39,15 @@ The underlying `bottommostLevelCompaction`, `blobGarbageCollectionPolicy` and `b
 
 ## Block cache
 
-`blockCacheSize` bounds the memory the database spends caching blocks, index and filter data:
+`blockCache` bounds the memory the database spends caching blocks, index and filter data:
 
 ```js
-const db = new RocksDB('./example.db', { blockCacheSize: 8 * 1024 * 1024 })
+const { LRUCache } = RocksDB
+
+const db = new RocksDB('./example.db', { blockCache: new LRUCache(8 * 1024 * 1024) })
 ```
+
+`LRUCache` takes `numShardBits`, `strictCapacityLimit`, `highPriPoolRatio` and `lowPriPoolRatio`. `HyperClockCache` is the lock-free alternative, which trades better CPU efficiency under parallel load for less strict cache priorities, and takes `estimatedEntryCharge` instead of the pool ratios.
 
 One LRU cache of that size is created when the database opens and shared by every column family, so the number tells you the total. Without it each column family gets its own cache of RocksDB's default size, which cannot be bounded and grows with the number of column families.
 

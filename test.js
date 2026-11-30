@@ -2080,7 +2080,7 @@ async function blobSize(db) {
 }
 
 test('block cache size', async (t) => {
-  const db = new RocksDB(await t.tmp(), { blockCacheSize: 4 * 1024 * 1024 })
+  const db = new RocksDB(await t.tmp(), { blockCache: new RocksDB.LRUCache(4 * 1024 * 1024) })
   await db.ready()
 
   t.is(await db.getProperty('rocksdb.block-cache-capacity'), '4194304')
@@ -2090,7 +2090,7 @@ test('block cache size', async (t) => {
 
 test('block cache is shared between column families', async (t) => {
   const db = new RocksDB(await t.tmp(), {
-    blockCacheSize: 4 * 1024 * 1024,
+    blockCache: new RocksDB.LRUCache(4 * 1024 * 1024),
     columnFamilies: ['a', 'b']
   })
 
@@ -2111,6 +2111,29 @@ test('block cache is shared between column families', async (t) => {
 
   await a.close()
   await b.close()
+  await db.close()
+})
+
+test('a hyper clock cache can be used instead', async (t) => {
+  const db = new RocksDB(await t.tmp(), {
+    blockCache: new RocksDB.HyperClockCache(4 * 1024 * 1024)
+  })
+  await db.ready()
+
+  t.is(await db.getProperty('rocksdb.block-cache-capacity'), '4194304')
+
+  await db.close()
+})
+
+test('cache options are passed on', async (t) => {
+  const db = new RocksDB(await t.tmp(), {
+    blockCache: new RocksDB.LRUCache(4 * 1024 * 1024, { numShardBits: 2 })
+  })
+  await db.ready()
+
+  // 2^2 shards, each with a quarter of the capacity
+  t.is(await db.getProperty('rocksdb.block-cache-capacity'), '4194304')
+
   await db.close()
 })
 

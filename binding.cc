@@ -447,7 +447,13 @@ rocksdb_native_init(
   uint64_t wal_size_limit_mb,
   bool avoid_flush_during_shutdown,
   js_array_t wal_filter_prefixes_array,
-  uint64_t block_cache_size
+  uint32_t block_cache_type,
+  uint64_t block_cache_capacity,
+  uint64_t block_cache_estimated_entry_charge,
+  int32_t block_cache_num_shard_bits,
+  bool block_cache_strict_capacity_limit,
+  double block_cache_high_pri_pool_ratio,
+  double block_cache_low_pri_pool_ratio
 ) {
   int err;
 
@@ -515,14 +521,37 @@ rocksdb_native_init(
   db->options.avoid_flush_during_shutdown = avoid_flush_during_shutdown;
   db->options.wal_filter_prefixes = db->wal_filter_prefixes;
   db->options.wal_filter_prefixes_len = db->wal_filter_prefixes_len;
-  if (block_cache_size > 0) {
-    db->options.block_cache.type = rocksdb_lru_cache;
+  db->options.block_cache.type = rocksdb_cache_type_t(block_cache_type);
 
-    rocksdb_lru_cache_options_init(&db->options.block_cache.lru, 0);
+  switch (db->options.block_cache.type) {
+  case rocksdb_lru_cache: {
+    auto &lru = db->options.block_cache.lru;
 
-    db->options.block_cache.lru.capacity = block_cache_size;
-  } else {
-    db->options.block_cache.type = rocksdb_default_cache;
+    rocksdb_lru_cache_options_init(&lru, 0);
+
+    lru.capacity = block_cache_capacity;
+    lru.num_shard_bits = block_cache_num_shard_bits;
+    lru.strict_capacity_limit = block_cache_strict_capacity_limit;
+    lru.high_pri_pool_ratio = block_cache_high_pri_pool_ratio;
+    lru.low_pri_pool_ratio = block_cache_low_pri_pool_ratio;
+    break;
+  }
+
+  case rocksdb_hyper_clock_cache: {
+    auto &hyper_clock = db->options.block_cache.hyper_clock;
+
+    rocksdb_hyper_clock_cache_options_init(&hyper_clock, 0);
+
+    hyper_clock.capacity = block_cache_capacity;
+    hyper_clock.estimated_entry_charge = block_cache_estimated_entry_charge;
+    hyper_clock.num_shard_bits = block_cache_num_shard_bits;
+    hyper_clock.strict_capacity_limit = block_cache_strict_capacity_limit;
+    break;
+  }
+
+  case rocksdb_default_cache:
+  default:
+    break;
   }
 
   return handle;

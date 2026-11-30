@@ -3,6 +3,7 @@ const Iterator = require('./lib/iterator')
 const Snapshot = require('./lib/snapshot')
 const State = require('./lib/state')
 const { BloomFilterPolicy, RibbonFilterPolicy } = require('./lib/filter-policy')
+const { LRUCache, HyperClockCache } = require('./lib/cache')
 const constants = require('./lib/constants')
 
 class RocksDB {
@@ -257,6 +258,8 @@ exports.constants = constants
 exports.ColumnFamily = ColumnFamily
 exports.BloomFilterPolicy = BloomFilterPolicy
 exports.RibbonFilterPolicy = RibbonFilterPolicy
+exports.LRUCache = LRUCache
+exports.HyperClockCache = HyperClockCache
 
 function maybeClosed(db) {
   if (db._state.closing || db._index === -1) throw new Error('RocksDB session is closed')
