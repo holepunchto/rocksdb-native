@@ -965,7 +965,8 @@ rocksdb_native_column_family_init(
   int32_t max_write_buffer_number,
   double blob_garbage_collection_age_cutoff,
   double blob_garbage_collection_force_threshold,
-  uint64_t write_buffer_size
+  uint64_t write_buffer_size,
+  uint64_t periodic_compaction_seconds
 ) {
   int err;
 
@@ -1013,7 +1014,7 @@ rocksdb_native_column_family_init(
   column_family->descriptor = (rocksdb_column_family_descriptor_t) {
     column_family->name.c_str(),
     {
-      6,
+      7,
       rocksdb_level_compaction,
       enable_blob_files,
       min_blob_size,
@@ -1034,6 +1035,7 @@ rocksdb_native_column_family_init(
       blob_garbage_collection_age_cutoff,
       blob_garbage_collection_force_threshold,
       write_buffer_size,
+      periodic_compaction_seconds,
     }
   };
 

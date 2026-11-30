@@ -2147,6 +2147,18 @@ test('block cache size is not set by default', async (t) => {
   await db.close()
 })
 
+test('periodic compaction seconds', async (t) => {
+  const db = new RocksDB(await t.tmp(), { periodicCompactionSeconds: 7 * 24 * 60 * 60 })
+  await db.ready()
+
+  t.is(db.defaultColumnFamily._options.periodicCompactionSeconds, 604800)
+
+  await db.put('hello', 'world')
+  t.alike(await db.get('hello'), Buffer.from('world'))
+
+  await db.close()
+})
+
 function noop() {}
 
 // A call that settles before resume got past the suspend
