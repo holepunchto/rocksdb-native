@@ -515,7 +515,15 @@ rocksdb_native_init(
   db->options.avoid_flush_during_shutdown = avoid_flush_during_shutdown;
   db->options.wal_filter_prefixes = db->wal_filter_prefixes;
   db->options.wal_filter_prefixes_len = db->wal_filter_prefixes_len;
-  db->options.block_cache_size = block_cache_size;
+  if (block_cache_size > 0) {
+    db->options.block_cache.type = rocksdb_lru_cache;
+
+    rocksdb_lru_cache_options_init(&db->options.block_cache.lru, 0);
+
+    db->options.block_cache.lru.capacity = block_cache_size;
+  } else {
+    db->options.block_cache.type = rocksdb_default_cache;
+  }
 
   return handle;
 }
