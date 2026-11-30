@@ -1980,6 +1980,29 @@ test('manual compaction, an explicit bottommost level wins over reclaim', async 
   await db.close()
 })
 
+test('reclaim uses the optimized bottommost compaction', async (t) => {
+  const db = new RocksDB(await t.tmp())
+  await db.ready()
+
+  await fillKeys(db, 2000)
+  await db.compactRange()
+
+  const snapshot = db.snapshot()
+
+  await db.deleteRange(compactionKey(0), compactionKey(2000))
+  await db.flush()
+  await db.compactRange(compactionKey(0), compactionKey(2000))
+
+  await snapshot.close()
+
+  // kForceOptimized still rewrites the bottommost level, it just does not
+  // re-ingest the files the same compaction wrote
+  await db.compactRange(compactionKey(0), compactionKey(2000), { reclaim: true })
+  t.is(await sstSize(db), 0, 'the stranded data is still collected')
+
+  await db.close()
+})
+
 test('manual compaction, reclaim collects dead blobs', async (t) => {
   const db = await fillBlobs(t)
 
