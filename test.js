@@ -2053,6 +2053,41 @@ test('manual compaction, explicit blob options win over reclaim', async (t) => {
   await db.close()
 })
 
+test('sync writes', async (t) => {
+  const db = new RocksDB(await t.tmp(), { sync: true })
+  await db.ready()
+
+  await db.put('hello', 'world')
+  t.alike(await db.get('hello'), Buffer.from('world'))
+
+  await db.close()
+})
+
+test('sync is a database level default', async (t) => {
+  const db = new RocksDB(await t.tmp(), { sync: true })
+  await db.ready()
+
+  // every batch picks it up without being told
+  const batch = db.write()
+  t.is(batch._sync, true)
+  batch.tryPut('hello', 'world')
+  await batch.flush()
+  batch.destroy()
+
+  t.is(db.write({ sync: false })._sync, false, 'a batch can still opt out')
+
+  await db.close()
+})
+
+test('sync is off by default', async (t) => {
+  const db = new RocksDB(await t.tmp())
+  await db.ready()
+
+  t.is(db.write()._sync, false)
+
+  await db.close()
+})
+
 function compactionKey(n) {
   return 'k' + n.toString().padStart(5, '0')
 }
