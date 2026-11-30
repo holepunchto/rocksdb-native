@@ -1670,6 +1670,7 @@ rocksdb_native_write(
   js_arraybuffer_span_of_t<rocksdb_native_t, 1> db,
   js_arraybuffer_span_of_t<rocksdb_native_write_batch_t, 1> req,
   js_array_t operations,
+  bool sync,
   js_receiver_t ctx,
   rocksdb_native_on_write_t on_write
 ) {
@@ -1754,7 +1755,12 @@ rocksdb_native_write(
     }
   }
 
-  err = rocksdb_write(&db->handle, &req->handle, req->writes, len, nullptr, rocksdb_native__on_write);
+  rocksdb_write_options_t options;
+  rocksdb_write_options_init(&options, 1);
+
+  options.sync = sync;
+
+  err = rocksdb_write(&db->handle, &req->handle, req->writes, len, &options, rocksdb_native__on_write);
 
   if (err < 0) {
     err = js_throw_error(env, uv_err_name(err), uv_strerror(err));
