@@ -2293,6 +2293,48 @@ test('periodic compaction seconds', async (t) => {
   await db.close()
 })
 
+test('blob direct write reaches rocksdb', async (t) => {
+  const dir = await t.tmp()
+
+  const opts = {
+    enableBlobFiles: true,
+    minBlobSize: 16,
+    enableBlobDirectWrite: true,
+    blobDirectWritePartitions: 2,
+    allowConcurrentMemtableWrite: false
+  }
+
+  const value = Buffer.alloc(1024, 'a')
+
+  const db = new RocksDB(dir, opts)
+  await db.ready()
+
+  await db.put('hello', value)
+  t.alike(await db.get('hello'), value)
+
+  await db.close()
+
+  t.is(loggedOption(dir, 'enable_blob_direct_write'), 'true')
+  t.is(loggedOption(dir, 'blob_direct_write_partitions'), '2')
+  t.is(loggedOption(dir, 'allow_concurrent_memtable_write'), '0')
+
+  const reopened = new RocksDB(dir, opts)
+  await reopened.ready()
+
+  t.alike(await reopened.get('hello'), value)
+
+  await reopened.close()
+})
+
+test('blob direct write is refused with concurrent memtable writes', async (t) => {
+  const db = new RocksDB(await t.tmp(), {
+    enableBlobFiles: true,
+    enableBlobDirectWrite: true
+  })
+
+  await t.exception(db.ready(), /concurrent memtable writes/)
+})
+
 function highestTableFile(dir) {
   let highest = 0
 

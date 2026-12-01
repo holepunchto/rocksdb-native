@@ -453,7 +453,8 @@ rocksdb_native_init(
   int32_t block_cache_num_shard_bits,
   bool block_cache_strict_capacity_limit,
   double block_cache_high_pri_pool_ratio,
-  double block_cache_low_pri_pool_ratio
+  double block_cache_low_pri_pool_ratio,
+  bool allow_concurrent_memtable_write
 ) {
   int err;
 
@@ -521,6 +522,7 @@ rocksdb_native_init(
   db->options.avoid_flush_during_shutdown = avoid_flush_during_shutdown;
   db->options.wal_filter_prefixes = db->wal_filter_prefixes;
   db->options.wal_filter_prefixes_len = db->wal_filter_prefixes_len;
+  db->options.allow_concurrent_memtable_write = allow_concurrent_memtable_write;
   db->options.block_cache.type = rocksdb_cache_type_t(block_cache_type);
 
   switch (db->options.block_cache.type) {
@@ -966,7 +968,9 @@ rocksdb_native_column_family_init(
   double blob_garbage_collection_age_cutoff,
   double blob_garbage_collection_force_threshold,
   uint64_t write_buffer_size,
-  uint64_t periodic_compaction_seconds
+  uint64_t periodic_compaction_seconds,
+  bool enable_blob_direct_write,
+  uint32_t blob_direct_write_partitions
 ) {
   int err;
 
@@ -1035,6 +1039,8 @@ rocksdb_native_column_family_init(
   options.blob_garbage_collection_force_threshold = blob_garbage_collection_force_threshold;
   options.write_buffer_size = write_buffer_size;
   options.periodic_compaction_seconds = periodic_compaction_seconds;
+  options.enable_blob_direct_write = enable_blob_direct_write;
+  options.blob_direct_write_partitions = blob_direct_write_partitions;
 
 
   return handle;
