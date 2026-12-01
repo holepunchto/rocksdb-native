@@ -498,7 +498,7 @@ rocksdb_native_init(
   new (&db->column_families) std::set<rocksdb_native_column_family_t *>();
   new (&db->snapshots) std::set<rocksdb_native_snapshot_t *>();
 
-  rocksdb_options_init(&db->options, 9);
+  rocksdb_options_init(&db->options);
 
   db->options.read_only = read_only;
   db->options.create_if_missing = create_if_missing;
@@ -527,7 +527,7 @@ rocksdb_native_init(
   case rocksdb_lru_cache: {
     auto &lru = db->options.block_cache.lru;
 
-    rocksdb_lru_cache_options_init(&lru, 0);
+    rocksdb_lru_cache_options_init(&lru);
 
     lru.capacity = block_cache_capacity;
     lru.num_shard_bits = block_cache_num_shard_bits;
@@ -540,7 +540,7 @@ rocksdb_native_init(
   case rocksdb_hyper_clock_cache: {
     auto &hyper_clock = db->options.block_cache.hyper_clock;
 
-    rocksdb_hyper_clock_cache_options_init(&hyper_clock, 0);
+    rocksdb_hyper_clock_cache_options_init(&hyper_clock);
 
     hyper_clock.capacity = block_cache_capacity;
     hyper_clock.estimated_entry_charge = block_cache_estimated_entry_charge;
@@ -981,18 +981,16 @@ rocksdb_native_column_family_init(
 
   switch (filter_policy_type) {
   case rocksdb_bloom_filter_policy:
-    filter_policy.bloom = (rocksdb_bloom_filter_options_t) {
-      0,
-      bits_per_key
-    };
+    rocksdb_bloom_filter_options_init(&filter_policy.bloom);
+
+    filter_policy.bloom.bits_per_key = bits_per_key;
     break;
 
   case rocksdb_ribbon_filter_policy:
-    filter_policy.ribbon = (rocksdb_ribbon_filter_options_t) {
-      0,
-      bits_per_key,
-      bloom_before_level,
-    };
+    rocksdb_ribbon_filter_options_init(&filter_policy.ribbon);
+
+    filter_policy.ribbon.bloom_equivalent_bits_per_key = bits_per_key;
+    filter_policy.ribbon.bloom_before_level = bloom_before_level;
     break;
   }
 
@@ -1011,33 +1009,33 @@ rocksdb_native_column_family_init(
 
   new (&column_family->name) std::string(std::move(name));
 
-  column_family->descriptor = (rocksdb_column_family_descriptor_t) {
-    column_family->name.c_str(),
-    {
-      7,
-      rocksdb_level_compaction,
-      enable_blob_files,
-      min_blob_size,
-      blob_file_size,
-      enable_blob_garbage_collection,
-      block_size,
-      cache_index_and_filter_blocks,
-      format_version,
-      optimize_filters_for_memory,
-      no_block_cache,
-      filter_policy,
-      rocksdb_pinning_tier_t(top_level_index_pinning_tier),
-      rocksdb_pinning_tier_t(partition_pinning_tier),
-      rocksdb_pinning_tier_t(unpartitioned_pinning_tier),
-      optimize_filters_for_hits,
-      num_levels,
-      max_write_buffer_number,
-      blob_garbage_collection_age_cutoff,
-      blob_garbage_collection_force_threshold,
-      write_buffer_size,
-      periodic_compaction_seconds,
-    }
-  };
+  column_family->descriptor.name = column_family->name.c_str();
+
+  auto &options = column_family->descriptor.options;
+
+  rocksdb_column_family_options_init(&options);
+
+  options.enable_blob_files = enable_blob_files;
+  options.min_blob_size = min_blob_size;
+  options.blob_file_size = blob_file_size;
+  options.enable_blob_garbage_collection = enable_blob_garbage_collection;
+  options.block_size = block_size;
+  options.cache_index_and_filter_blocks = cache_index_and_filter_blocks;
+  options.format_version = format_version;
+  options.optimize_filters_for_memory = optimize_filters_for_memory;
+  options.no_block_cache = no_block_cache;
+  options.filter_policy = filter_policy;
+  options.top_level_index_pinning_tier = rocksdb_pinning_tier_t(top_level_index_pinning_tier);
+  options.partition_pinning_tier = rocksdb_pinning_tier_t(partition_pinning_tier);
+  options.unpartitioned_pinning_tier = rocksdb_pinning_tier_t(unpartitioned_pinning_tier);
+  options.optimize_filters_for_hits = optimize_filters_for_hits;
+  options.num_levels = num_levels;
+  options.max_write_buffer_number = max_write_buffer_number;
+  options.blob_garbage_collection_age_cutoff = blob_garbage_collection_age_cutoff;
+  options.blob_garbage_collection_force_threshold = blob_garbage_collection_force_threshold;
+  options.write_buffer_size = write_buffer_size;
+  options.periodic_compaction_seconds = periodic_compaction_seconds;
+
 
   return handle;
 }
@@ -1244,11 +1242,11 @@ rocksdb_native_iterator_open(
   err = js_get_typedarray_info(env, lte, range.lte.data, range.lte.len);
   assert(err == 0);
 
-  rocksdb_iterator_options_t options = {
-    .version = 0,
-    .reverse = reverse,
-    .keys_only = keys_only
-  };
+  rocksdb_iterator_options_t options;
+  rocksdb_iterator_options_init(&options);
+
+  options.reverse = reverse;
+  options.keys_only = keys_only;
 
   if (snapshot) options.snapshot = &snapshot.value()->handle;
 
@@ -1559,11 +1557,11 @@ rocksdb_native_read(
     }
   }
 
-  rocksdb_read_options_t options = {
-    .version = 1,
-    .async_io = async_io,
-    .fill_cache = fill_cache
-  };
+  rocksdb_read_options_t options;
+  rocksdb_read_options_init(&options);
+
+  options.async_io = async_io;
+  options.fill_cache = fill_cache;
 
   if (snapshot) options.snapshot = &snapshot.value()->handle;
 
@@ -1756,7 +1754,7 @@ rocksdb_native_write(
   }
 
   rocksdb_write_options_t options;
-  rocksdb_write_options_init(&options, 1);
+  rocksdb_write_options_init(&options);
 
   options.sync = sync;
 
@@ -1840,7 +1838,7 @@ rocksdb_native_flush(
   req->env = env;
   req->handle.data = req;
 
-  err = rocksdb_flush(&db->handle, &req->handle, column_family->handle, nullptr, rocksdb_native__on_flush);
+  err = rocksdb_flush(&db->handle, &req->handle, column_family->handle, rocksdb_native__on_flush);
 
   if (err < 0) {
     err = js_throw_error(env, uv_err_name(err), uv_strerror(err));
@@ -1937,7 +1935,7 @@ rocksdb_native_compact_range(
   req->handle.data = req;
 
   rocksdb_compact_range_options_t options;
-  rocksdb_compact_range_options_init(&options, 1);
+  rocksdb_compact_range_options_init(&options);
 
   options.exclusive_manual_compaction = exclusive;
   options.blob_garbage_collection_policy = rocksdb_blob_garbage_collection_policy_t(blob_garbage_collection_policy);
@@ -2031,7 +2029,7 @@ rocksdb_native_compact(
   req->handle.data = req;
 
   rocksdb_compact_range_options_t options;
-  rocksdb_compact_range_options_init(&options, 1);
+  rocksdb_compact_range_options_init(&options);
 
   options.exclusive_manual_compaction = exclusive;
   options.blob_garbage_collection_policy = rocksdb_blob_garbage_collection_policy_t(blob_garbage_collection_policy);
@@ -2134,7 +2132,7 @@ rocksdb_native_approximate_size(
   req->handle.data = req;
 
   rocksdb_approximate_size_options_t options;
-  rocksdb_approximate_size_options_init(&options, 0);
+  rocksdb_approximate_size_options_init(&options);
 
   options.include_memtables = include_memtables;
   options.include_files = include_files;
