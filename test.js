@@ -2222,8 +2222,7 @@ test('block cache can be disabled for the default column family', async (t) => {
   })
   await db.ready()
 
-  await db.put('hello', 'world')
-  t.alike(await db.get('hello'), Buffer.from('world'))
+  t.is(await db.getProperty('rocksdb.block-cache-capacity'), undefined)
 
   await db.close()
 })
