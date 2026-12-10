@@ -2215,6 +2215,19 @@ test('cache options are passed on', async (t) => {
   await db.close()
 })
 
+test('block cache can be disabled for the default column family', async (t) => {
+  const db = new RocksDB(await t.tmp(), {
+    blockCache: false,
+    tableCacheIndexAndFilterBlocks: false
+  })
+  await db.ready()
+
+  await db.put('hello', 'world')
+  t.alike(await db.get('hello'), Buffer.from('world'))
+
+  await db.close()
+})
+
 test('block cache size is not set by default', async (t) => {
   const db = new RocksDB(await t.tmp())
   await db.ready()
