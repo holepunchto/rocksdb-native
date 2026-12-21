@@ -2305,6 +2305,28 @@ test('periodic compaction seconds', async (t) => {
   await db.close()
 })
 
+test('ttl reaches rocksdb', async (t) => {
+  const dir = await t.tmp()
+
+  const db = new RocksDB(dir, { ttl: 60 * 60 })
+  await db.ready()
+  await db.put('hello', 'world')
+  await db.close()
+
+  t.is(loggedOption(dir, 'ttl'), '3600')
+})
+
+test('ttl is 30 days unless asked for', async (t) => {
+  const dir = await t.tmp()
+
+  const db = new RocksDB(dir)
+  await db.ready()
+  await db.put('hello', 'world')
+  await db.close()
+
+  t.is(loggedOption(dir, 'ttl'), '2592000')
+})
+
 test('blob direct write reaches rocksdb', async (t) => {
   const dir = await t.tmp()
 
