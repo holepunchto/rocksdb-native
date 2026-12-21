@@ -969,6 +969,7 @@ rocksdb_native_column_family_init(
   double blob_garbage_collection_force_threshold,
   uint64_t write_buffer_size,
   uint64_t periodic_compaction_seconds,
+  uint64_t ttl,
   bool enable_blob_direct_write,
   uint32_t blob_direct_write_partitions
 ) {
@@ -1039,6 +1040,7 @@ rocksdb_native_column_family_init(
   options.blob_garbage_collection_force_threshold = blob_garbage_collection_force_threshold;
   options.write_buffer_size = write_buffer_size;
   options.periodic_compaction_seconds = periodic_compaction_seconds;
+  options.ttl = ttl;
   options.enable_blob_direct_write = enable_blob_direct_write;
   options.blob_direct_write_partitions = blob_direct_write_partitions;
 
